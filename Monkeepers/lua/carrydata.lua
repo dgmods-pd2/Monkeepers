@@ -83,7 +83,7 @@ function CarryData:mkp_make_drop_objective(route)
 		pose = 'stand',
 		haste = 'run',
 		attitude = 'engage',
-		interrupt_dis = -1,
+		interrupt_dis = 0,
 		interrupt_health = 0,
 		nav_seg = drop_nav_seg,
 		pos = drop_pos,

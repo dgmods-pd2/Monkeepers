@@ -1,5 +1,9 @@
 # Changelog — Monkeepers [DG Fork]
 
+## [87.5] - 2026-11-28
+### Corrigido
+- **Loop infinito na entrega de bolsas com Restoration Mod (`lua/carrydata.lua`):** Alterado `interrupt_dis = -1` para `interrupt_dis = 0` em `mkp_make_drop_objective` (no Restoration Mod, `-1` fazia o bot abortar a entrega instantaneamente ao detectar inimigos e reiniciar a rota em loop).
+
 ## [87.4] - 2026-11-28
 ### Corrigido
 - **Reentrância e perda de objetivos (`lua/carrydata.lua`, `lua/teamaimovement.lua`):**
