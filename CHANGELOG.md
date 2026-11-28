@@ -1,5 +1,9 @@
 # Changelog — Monkeepers [DG Fork]
 
+## [87.2] - 2026-11-27
+### Adicionado
+- **Suporte Completo para Clientes (Co-op):** Agora o amigo/cliente também pode acionar as hotkeys de **Gravar rota manual**, **Bots: pegar bolsas próximas** (usando a posição do cliente para o raio de 10m) e **Cancelar rotas** via `LuaNetworking` (`MKP_ManualRoute`, `MKP_GrabNearby`, `MKP_CancelAll`, `MKP_Notify`).
+
 ## [87.1] - 2026-11-27
 ### Adicionado
 - **Tradução PT-BR (`loc/portuguese.txt`):** Tradução completa dos menus e opções para Português (Brasil), definida como idioma padrão em `lua/playermanager.lua`.

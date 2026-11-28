@@ -34,18 +34,24 @@ Hooks:Add('MenuManagerInitialize', 'MenuManagerInitialize_Monkeepers', function(
 	function MenuCallbackHandler:MonkeepersDeleteAllRoutes(item)
 		if Network:is_server() then
 			Monkeepers:cancel_everything()
+		elseif LuaNetworking and LuaNetworking.SendToPeer then
+			LuaNetworking:SendToPeer(1, 'MKP_CancelAll', '')
 		end
 	end
 
 	function MenuCallbackHandler:MonkeepersManualRoute(item)
 		if Network:is_server() and Monkeepers.toggle_manual_route then
 			Monkeepers:toggle_manual_route()
+		elseif LuaNetworking and LuaNetworking.SendToPeer then
+			LuaNetworking:SendToPeer(1, 'MKP_ManualRoute', '')
 		end
 	end
 
 	function MenuCallbackHandler:MonkeepersGrabNearbyBags(item)
 		if Network:is_server() and Monkeepers.order_bots_grab_nearby_bags then
 			Monkeepers:order_bots_grab_nearby_bags()
+		elseif LuaNetworking and LuaNetworking.SendToPeer then
+			LuaNetworking:SendToPeer(1, 'MKP_GrabNearby', '')
 		end
 	end
 
@@ -139,3 +145,19 @@ function MonkeepersCreator.modify_node(node)
 
 	return node
 end
+
+Hooks:Add('NetworkReceivedData', 'Monkeepers_ClientCmds', function(sender, messageType, data)
+	if messageType == 'MKP_ManualRoute' and Network and Network:is_server() and Monkeepers.toggle_manual_route then
+		local peer = managers.network and managers.network:session() and managers.network:session():peer(sender)
+		local peer_unit = peer and peer:unit()
+		Monkeepers:toggle_manual_route(peer_unit, sender)
+	elseif messageType == 'MKP_GrabNearby' and Network and Network:is_server() and Monkeepers.order_bots_grab_nearby_bags then
+		local peer = managers.network and managers.network:session() and managers.network:session():peer(sender)
+		local peer_unit = peer and peer:unit()
+		Monkeepers:order_bots_grab_nearby_bags(peer_unit, sender)
+	elseif messageType == 'MKP_CancelAll' and Network and Network:is_server() and Monkeepers.cancel_everything then
+		Monkeepers:cancel_everything()
+	elseif messageType == 'MKP_Notify' and sender == 1 and Network and Network:is_client() and Monkeepers.notify then
+		Monkeepers:notify(tostring(data))
+	end
+end)

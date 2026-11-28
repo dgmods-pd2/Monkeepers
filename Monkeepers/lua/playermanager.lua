@@ -808,22 +808,34 @@ function Monkeepers:notify(msg, color)
 	end
 end
 
-function Monkeepers:toggle_manual_route()
-	local player = managers.player and managers.player:player_unit()
+function Monkeepers:notify_peer(msg, color, target_peer_id)
+	if target_peer_id and target_peer_id ~= 1 and Network:is_server() then
+		if LuaNetworking and LuaNetworking.SendToPeer then
+			LuaNetworking:SendToPeer(target_peer_id, "MKP_Notify", tostring(msg))
+		end
+		return
+	end
+	self:notify(msg, color)
+end
+
+function Monkeepers:toggle_manual_route(requester_unit, sender_peer_id)
+	local player = alive(requester_unit) and requester_unit or (managers.player and managers.player:player_unit())
 	if not alive(player) then
 		return
 	end
-	if self.manual_pickup_pos then
-		self.manual_pickup_pos = nil
-		self:notify("Gravacao de rota manual cancelada.", Color.yellow)
+	local peer_id = sender_peer_id or 1
+	self.manual_pickup_positions = self.manual_pickup_positions or {}
+	if self.manual_pickup_positions[peer_id] then
+		self.manual_pickup_positions[peer_id] = nil
+		self:notify_peer("Gravacao de rota manual cancelada.", Color.yellow, sender_peer_id)
 	else
-		self.manual_pickup_pos = mvec3_cpy(player:position())
-		self:notify("Origem gravada! Pegue 1 bolsa e jogue no destino para criar a rota.", Color(0.52, 1, 0))
+		self.manual_pickup_positions[peer_id] = mvec3_cpy(player:position())
+		self:notify_peer("Origem gravada! Pegue 1 bolsa e jogue no destino para criar a rota.", Color(0.52, 1, 0), sender_peer_id)
 	end
 end
 
-function Monkeepers:order_bots_grab_nearby_bags()
-	local player = managers.player and managers.player:player_unit()
+function Monkeepers:order_bots_grab_nearby_bags(requester_unit, sender_peer_id)
+	local player = alive(requester_unit) and requester_unit or (managers.player and managers.player:player_unit())
 	local groupai = managers.groupai and managers.groupai:state()
 	if not alive(player) or not groupai or not groupai._ai_criminals then
 		return
@@ -831,7 +843,7 @@ function Monkeepers:order_bots_grab_nearby_bags()
 
 	local bags = self:get_bags_around(player:position(), 1000, false, true)
 	if not bags or #bags == 0 then
-		self:notify("Nenhuma bolsa encontrada num raio de 10m.", Color.yellow)
+		self:notify_peer("Nenhuma bolsa encontrada num raio de 10m.", Color.yellow, sender_peer_id)
 		return
 	end
 
@@ -874,18 +886,19 @@ function Monkeepers:order_bots_grab_nearby_bags()
 	end
 
 	if ordered > 0 then
-		self:notify(string.format("%d bot(s) indo pegar bolsas proximas!", ordered), Color(0.52, 1, 0))
+		self:notify_peer(string.format("%d bot(s) indo pegar bolsas proximas!", ordered), Color(0.52, 1, 0), sender_peer_id)
 	else
-		self:notify("Nenhum bot livre disponivel para pegar bolsas.", Color.yellow)
+		self:notify_peer("Nenhum bot livre disponivel para pegar bolsas.", Color.yellow, sender_peer_id)
 	end
 end
 
 function Monkeepers:make_route(peer, land_pos, dest_pos, dest_rot, dest_dir, throw_distance_multiplier_upgrade_level, dropzone, carry_id)
 	local peer_id = peer:id()
-	local is_manual = peer_id == 1 and self.manual_pickup_pos ~= nil
-	local pickup_pos = is_manual and self.manual_pickup_pos or self.last_carry_pickup_pos[peer_id] or dropzone and dest_pos
+	self.manual_pickup_positions = self.manual_pickup_positions or {}
+	local is_manual = self.manual_pickup_positions[peer_id] ~= nil
+	local pickup_pos = is_manual and self.manual_pickup_positions[peer_id] or self.last_carry_pickup_pos[peer_id] or dropzone and dest_pos
 	if is_manual then
-		self.manual_pickup_pos = nil
+		self.manual_pickup_positions[peer_id] = nil
 	end
 	if pickup_pos then
 		local interaction_type = not is_manual and not self.last_interaction_was_carrydrop[peer_id] and self.last_interaction_type[peer_id] or nil
