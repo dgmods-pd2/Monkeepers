@@ -36,7 +36,7 @@ function CarryData:mkp_on_picked_up_carry(instigator)
 
 			local route = Monkeepers:find_route(instigator:position(), carry_id)
 			if not route then
-				DelayedCalls:Add('DelayedModMKP_triggerload_' .. peer_id, 2, function()
+				DelayedCalls:Add('DelayedModMKP_triggerload_' .. peer_id, 0.5, function()
 					if alive(instigator) and instigator:movement():current_state_name() == 'carry' then
 						if not Monkeepers:bag_zipline_near_pos(instigator_pos) then
 							Monkeepers:order_criminal_AI_to_grab_bags(instigator, instigator_pos, carry_id)
@@ -76,6 +76,10 @@ function CarryData:mkp_make_drop_objective(route)
 		type = 'act',
 		action_duration = 0.2,
 		pose = 'stand',
+		haste = 'run',
+		attitude = 'engage',
+		interrupt_dis = -1,
+		interrupt_health = 0,
 		nav_seg = drop_nav_seg,
 		pos = drop_pos,
 		rot = route.rot,
@@ -191,7 +195,7 @@ function CarryData:mkp_chk_register_carry_SO_delayed(followup_objective, forced_
 	end
 	self.delayed_mkp_chk_register_carry_SO = true
 
-	DelayedCalls:Add('DelayedMonkeepers_chkregistercarrySO_' .. tostring(self._unit:key()), 2, function()
+	DelayedCalls:Add('DelayedMonkeepers_chkregistercarrySO_' .. tostring(self._unit:key()), 0.5, function()
 		self.delayed_mkp_chk_register_carry_SO = nil
 		self:mkp_chk_register_carry_SO(followup_objective, forced_route, can_move)
 	end)
@@ -488,18 +492,39 @@ function CarryData:mkp_on_carry_SO_failed(route, carrier)
 		return
 	end
 
-	if route then
+	local cdmg = alive(carrier) and carrier:character_damage()
+	local is_down = cdmg and (cdmg:need_revive() or cdmg:arrested() or cdmg:bleed_out() or cdmg:fatal())
+	if route and is_down then
 		route.failed_t = TimerManager:game():time()
 	end
 
 	self._carry_SO_data = nil
 
-	local bag = carrier:movement()._carry_unit -- shelves unit != bag unit
+	local bag = alive(carrier) and carrier:movement() and carrier:movement()._carry_unit -- shelves unit != bag unit
 	if alive(bag) then
 		if route and route.obsolete then
 			-- qued
+		elseif alive(carrier) and not is_down then
+			DelayedCalls:Add('DelayedModMKP_retryDrop_' .. tostring(carrier:key()), 0.8, function()
+				if not alive(carrier) or not alive(bag) or (route and route.obsolete) then
+					return
+				end
+				if carrier:movement()._carry_unit ~= bag then
+					return
+				end
+				local cd = bag:carry_data()
+				local brain = carrier:brain()
+				local obj = brain and brain:objective()
+				if cd and brain and (not obj or obj.type == 'follow') then
+					local drop_obj = cd:mkp_make_drop_objective(route)
+					drop_obj.followup_objective = obj
+					brain:set_objective(drop_obj)
+				end
+			end)
 		else
-			carrier:movement():throw_bag()
+			if alive(carrier) and carrier:movement() then
+				carrier:movement():throw_bag()
+			end
 			bag:carry_data():mkp_chk_register_carry_SO_delayed(nil, route, true, true)
 		end
 	end

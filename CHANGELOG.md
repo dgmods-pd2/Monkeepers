@@ -1,5 +1,11 @@
 # Changelog — Monkeepers [DG Fork]
 
+## [87.3] - 2026-11-27
+### Melhorado
+- **Foco dos bots ao carregar bolsas (`lua/carrydata.lua`):** Adicionados `interrupt_dis = -1`, `interrupt_health = 0`, `haste = 'run'` e `attitude = 'engage'` em `mkp_make_drop_objective` para que os bots não abandonem a rota de entrega quando inimigos se aproximam.
+- **Recuperação automática de entrega:** Se o bot for interrompido temporariamente (ex.: reviver um aliado) enquanto carrega uma bolsa, ele retoma automaticamente a entrega em `0.8s` em vez de jogar a bolsa no chão e voltar a seguir.
+- **Retomada 4x mais rápida:** Reduzidos os delays de registro/retomada de `2s` para `0.5s` em `DelayedMonkeepers_chkregistercarrySO_` e `DelayedModMKP_triggerload_`.
+
 ## [87.2] - 2026-11-27
 ### Adicionado
 - **Suporte Completo para Clientes (Co-op):** Agora o amigo/cliente também pode acionar as hotkeys de **Gravar rota manual**, **Bots: pegar bolsas próximas** (usando a posição do cliente para o raio de 10m) e **Cancelar rotas** via `LuaNetworking` (`MKP_ManualRoute`, `MKP_GrabNearby`, `MKP_CancelAll`, `MKP_Notify`).
