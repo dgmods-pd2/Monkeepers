@@ -11,7 +11,10 @@ function CarryData:mkp_on_picked_up_carry(instigator)
 	if self._carry_SO_data then
 		local carrier = self._carry_SO_data.carrier
 		if alive(carrier) and carrier:key() ~= instigator:key() then
-			carrier:brain():set_objective(nil)
+			local cur_obj = carrier:brain() and carrier:brain():objective()
+			if cur_obj and cur_obj.mkp_bag == self._unit then
+				carrier:brain():set_objective(nil)
+			end
 		end
 	end
 
@@ -43,6 +46,8 @@ function CarryData:mkp_on_picked_up_carry(instigator)
 						end
 					end
 				end)
+			else
+				DelayedCalls:Remove('DelayedModMKP_triggerload_' .. peer_id)
 			end
 		end
 	end
@@ -114,6 +119,8 @@ function CarryData:mkp_make_pickup_objective(followup_objective)
 					if mkp_route and mkp_route.dropzone and not Monkeepers:is_dropzone_ready(mkp_route.dropzone, mkp_route.position) then
 						if alive(self._carry_SO_data.carrier) then
 							self._carry_SO_data.carrier:brain():set_objective(nil)
+							self:mkp_unregister_carry_SO()
+							self:mkp_chk_register_carry_SO_delayed(nil, mkp_route, true, true)
 							return
 						end
 					end
@@ -180,8 +187,12 @@ function CarryData:mkp_make_pickup_objective(followup_objective)
 	pickup_objective.mkp_bag = self._unit
 	pickup_objective.action.kpr_so_expiration = nil
 
-	if pickup_objective.followup_objective and pickup_objective.followup_objective ~= followup_objective then
-		pickup_objective.followup_objective.mkp_bag = pickup_objective.mkp_bag
+	if pickup_objective then
+		pickup_objective.mkp_route = followup_objective and followup_objective.mkp_route
+		pickup_objective.mkp_mimic_pick = followup_objective and followup_objective.mkp_mimic_pick
+		if pickup_objective.followup_objective and pickup_objective.followup_objective ~= followup_objective then
+			pickup_objective.followup_objective.mkp_bag = pickup_objective.mkp_bag
+		end
 	end
 
 	return pickup_objective
@@ -202,8 +213,11 @@ function CarryData:mkp_chk_register_carry_SO_delayed(followup_objective, forced_
 end
 
 function CarryData:mkp_chk_register_carry_SO(followup_objective, forced_route, can_move)
-	if not alive(self._unit) then
+	if not alive(self._unit) or self:is_linked_to_unit() then
 		return
+	end
+	if forced_route and forced_route.obsolete then
+		forced_route = nil
 	end
 
 	if not Network:is_server() or not managers.navigation:is_data_ready() then
@@ -354,6 +368,7 @@ function CarryData:mkp_on_pickup_SO_completed(carrier)
 
 	local mkp_route = self._carry_SO_data.mkp_route
 	if not Keepers and mkp_route and mkp_route.dropzone and not Monkeepers:is_dropzone_ready(mkp_route.dropzone, mkp_route.position) then
+		self._carry_SO_data = nil
 		carrier:brain():set_objective(nil)
 		if not self:is_linked_to_unit() then
 			self:mkp_chk_register_carry_SO_delayed(nil, mkp_route, true, true)
@@ -362,6 +377,7 @@ function CarryData:mkp_on_pickup_SO_completed(carrier)
 	end
 
 	if carrier:movement():carrying_bag() then
+		self._carry_SO_data = nil
 		carrier:brain():set_objective(nil)
 		return
 	end
@@ -393,7 +409,10 @@ end
 local mkp_original_carrydata_onpickupsocompleted = CarryData.on_pickup_SO_completed
 function CarryData:on_pickup_SO_completed(thief)
 	if self._carry_SO_data and alive(self._carry_SO_data.carrier) then
-		self._carry_SO_data.carrier:brain():set_objective(nil)
+		local cur_obj = self._carry_SO_data.carrier:brain() and self._carry_SO_data.carrier:brain():objective()
+		if cur_obj and cur_obj.mkp_bag == self._unit then
+			self._carry_SO_data.carrier:brain():set_objective(nil)
+		end
 	end
 	self:mkp_unregister_carry_SO()
 	mkp_original_carrydata_onpickupsocompleted(self, thief)
@@ -439,6 +458,9 @@ function CarryData:mkp_on_carry_SO_completed(route, carrier)
 	end
 
 	self._carry_SO_data = nil
+	if alive(carrier) and carrier:movement() then
+		carrier:movement().mkp_autopicked = nil
+	end
 
 	local bag = carrier:movement()._carry_unit -- shelves unit != bag unit
 	if alive(bag) then
@@ -507,6 +529,16 @@ function CarryData:mkp_on_carry_SO_failed(route, carrier)
 		elseif alive(carrier) and not is_down then
 			DelayedCalls:Add('DelayedModMKP_retryDrop_' .. tostring(carrier:key()), 0.8, function()
 				if not alive(carrier) or not alive(bag) or (route and route.obsolete) then
+					return
+				end
+				if carrier:base() and carrier:base().kpr_is_keeper then
+					return
+				end
+				local c_dmg = carrier:character_damage()
+				if c_dmg and ((c_dmg.need_revive and c_dmg:need_revive()) or (c_dmg.arrested and c_dmg:arrested()) or (c_dmg.bleed_out and c_dmg:bleed_out()) or (c_dmg.fatal and c_dmg:fatal())) then
+					return
+				end
+				if route and route.dropzone and not Monkeepers:is_dropzone_ready(route.dropzone, route.position) then
 					return
 				end
 				if carrier:movement()._carry_unit ~= bag then

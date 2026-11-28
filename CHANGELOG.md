@@ -1,5 +1,13 @@
 # Changelog — Monkeepers [DG Fork]
 
+## [87.4] - 2026-11-28
+### Corrigido
+- **Reentrância e perda de objetivos (`lua/carrydata.lua`, `lua/teamaimovement.lua`):**
+  - Limpa `mkp_autopicked` antes de `unlink`/`throw_bag` em `mkp_on_carry_SO_completed` e só dispara `objective_failed_clbk` em objetivos Monkeepers (impedindo abortar `revive`/`stay`).
+  - Propaga `mkp_route` e `mkp_mimic_pick` no `pickup_objective` para que Keepers não interrompa bots indo buscar bolsas.
+  - Adiciona guards em `DelayedModMKP_retryDrop_` (bot vivo, não em Keeper, dropzone pronta) e em `mkp_chk_register_carry_SO` (não registrar bolsa já carregada nem rota obsoleta).
+  - Impede que bolsa arremessada por player (`latest_peer_id > 0`) sobrescreva `revive` ativo no bot.
+
 ## [87.3] - 2026-11-27
 ### Melhorado
 - **Foco dos bots ao carregar bolsas (`lua/carrydata.lua`):** Adicionados `interrupt_dis = -1`, `interrupt_health = 0`, `haste = 'run'` e `attitude = 'engage'` em `mkp_make_drop_objective` para que os bots não abandonem a rota de entrega quando inimigos se aproximam.
