@@ -5,15 +5,45 @@ Monkeepers:setup()
 
 local mvec3_cpy = mvector3.copy
 
+local function mkp_reassign_or_clear(carrier, route, search_pos, exclude_unit)
+	if not alive(carrier) then
+		return
+	end
+	local brain = carrier:brain()
+	if not brain then
+		return
+	end
+	local cur_obj = brain:objective()
+	if cur_obj then
+		cur_obj.followup_objective = nil
+	end
+	if route and search_pos and Monkeepers and Monkeepers.get_bags_around then
+		local bags = Monkeepers:get_bags_around(route.pickup_pos or search_pos, nil, false, false, route.carry_id)
+		for _, bag_unit in ipairs(bags) do
+			if alive(bag_unit) and bag_unit ~= exclude_unit then
+				local cd = bag_unit:carry_data()
+				if cd and not cd:is_linked_to_unit() and not cd._carry_SO_data then
+					cd:mkp_chk_register_carry_SO(carrier, route)
+					return
+				end
+			end
+		end
+	end
+	brain:set_objective(nil)
+end
+
 function CarryData:mkp_on_picked_up_carry(instigator)
 	self.mkp_callback = nil
 
 	if self._carry_SO_data then
 		local carrier = self._carry_SO_data.carrier
+		local route = self._carry_SO_data.mkp_route
 		if alive(carrier) and carrier:key() ~= instigator:key() then
 			local cur_obj = carrier:brain() and carrier:brain():objective()
 			if cur_obj and cur_obj.mkp_bag == self._unit then
-				carrier:brain():set_objective(nil)
+				local search_pos = alive(self._unit) and self._unit:position() or carrier:position()
+				self._carry_SO_data = nil
+				mkp_reassign_or_clear(carrier, route or cur_obj.mkp_route, search_pos, self._unit)
 			end
 		end
 	end
@@ -355,14 +385,13 @@ function CarryData:mkp_on_pickup_SO_administered(carrier)
 end
 
 function CarryData:mkp_on_pickup_SO_completed(carrier)
-	if not self._carry_SO_data then
-		carrier:brain():set_objective(nil)
-		return
-	elseif not self._carry_SO_data.carrier then
-		carrier:brain():set_objective(nil)
-		return
-	elseif self._carry_SO_data.carrier ~= carrier then
-		carrier:brain():set_objective(nil)
+	if not self._carry_SO_data or self._carry_SO_data.carrier ~= carrier or not alive(self._unit) or self:is_linked_to_unit() then
+		local route = self._carry_SO_data and self._carry_SO_data.mkp_route
+		local cur_obj = alive(carrier) and carrier:brain() and carrier:brain():objective()
+		if cur_obj then
+			cur_obj.followup_objective = nil
+		end
+		mkp_reassign_or_clear(carrier, route or (cur_obj and cur_obj.mkp_route), alive(carrier) and carrier:position(), self._unit)
 		return
 	end
 
