@@ -34,14 +34,6 @@ function CarryInteractionExt:_collision_callback(...)
 	end
 end
 
-local mkp_original_carryinteractionext_interact = CarryInteractionExt.interact
-function CarryInteractionExt:interact(player, ...)
-	if alive(player) and alive(self._unit) and self._unit:carry_data() then
-		self._unit:carry_data():mkp_on_picked_up_carry(player)
-	end
-	return mkp_original_carryinteractionext_interact(self, player, ...)
-end
-
 local mkp_original_carryinteractionext_syncinteracted = CarryInteractionExt.sync_interacted
 function CarryInteractionExt:sync_interacted(peer, player, ...)
 	local instigator = player or peer and peer:unit()
